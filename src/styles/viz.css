@@ -1,0 +1,246 @@
+.viz {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.viz.compact {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.v-stage {
+  position: relative;
+  height: clamp(300px, 46vw, 500px);
+}
+.v-stage.tall {
+  height: clamp(330px, 50vw, 560px);
+}
+.compact .v-stage {
+  height: 340px;
+}
+.compact .v-stage.tall {
+  height: 400px;
+}
+.full .v-stage {
+  height: clamp(340px, 60vh, 620px);
+}
+.v-stage > .plot-box,
+.v-layer > .plot-box {
+  height: 100%;
+}
+.v-layer {
+  position: absolute;
+  inset: 0;
+}
+.v-layer[hidden] {
+  display: none;
+}
+.plot-box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--plot);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+.plot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  border-radius: 12px;
+}
+.compact .plot {
+  touch-action: pan-y pinch-zoom;
+}
+.plot-zoom {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  display: grid;
+  gap: 5px;
+}
+.plot-zoom button {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: 1.15rem;
+  line-height: 1;
+  box-shadow: 0 2px 0 var(--line);
+}
+.v-flat {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  width: 36%;
+  max-width: 210px;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  box-shadow: 0 0 0 4px var(--sheet);
+}
+.v-flat[hidden] {
+  display: none;
+}
+.v-flat .plot-box {
+  background: var(--sheet);
+}
+.v-flat .plot-zoom {
+  display: none;
+}
+.v-side {
+  display: grid;
+  gap: 14px;
+}
+.v-panel,
+.v-panel > div,
+.v-more {
+  display: grid;
+  gap: 10px;
+}
+.v-panel [hidden],
+.v-panel > [hidden] {
+  display: none !important;
+}
+.v-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: baseline;
+}
+.v-slider input {
+  grid-column: 1/-1;
+}
+.v-slider output {
+  font-weight: 700;
+}
+.v-toggle {
+  display: flex;
+  gap: 0.55em;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+}
+.v-toggles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 2px 12px;
+}
+.v-choose {
+  display: grid;
+  gap: 3px;
+}
+.v-formula {
+  display: grid;
+  gap: 3px;
+}
+.v-formula > span {
+  font-weight: 700;
+}
+.v-formula input.no {
+  border-color: var(--bad);
+}
+.v-tex {
+  min-height: 1.4em;
+  font-size: 0.95rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.v-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.v-panel > .v-tabs,
+.v-panel > div > .v-tabs {
+  display: flex;
+}
+.v-tabs button {
+  border: 0;
+  min-height: 38px;
+  padding: 0.2em 0.8em;
+  border-radius: 9px;
+  background: var(--sheet2);
+}
+.v-tabs [aria-pressed='true'] {
+  background: var(--main);
+  color: var(--on-main);
+  font-weight: 700;
+}
+.v-read {
+  display: grid;
+  gap: 0;
+  background: var(--sheet2);
+  border-radius: 12px;
+  padding: 6px 14px;
+}
+.v-read:empty {
+  display: none;
+}
+.v-read div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.v-read div:last-child {
+  border: 0;
+}
+.v-read b {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.v-read .key {
+  font-weight: 700;
+}
+.v-read .key b {
+  color: var(--link);
+  font-size: 1.12em;
+}
+.v-range label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+.v-note,
+.viz-cap {
+  color: var(--soft);
+}
+.viz-cap {
+  margin-top: 12px;
+}
+.viz-wait {
+  padding: 2rem;
+  text-align: center;
+  color: var(--soft);
+}
+.v-sym {
+  overflow-x: auto;
+}
+.viz-slot {
+  min-height: 200px;
+}
+.question .viz-slot {
+  background: none;
+}
+@media (max-width: 760px) {
+  .viz,
+  .viz.compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v-stage,
+  .compact .v-stage {
+    height: 300px;
+  }
+  .v-stage.tall,
+  .compact .v-stage.tall {
+    height: 360px;
+  }
+  .v-toggles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

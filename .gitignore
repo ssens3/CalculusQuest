@@ -1,0 +1,7 @@
+node_modules
+dist
+dist-page
+.DS_Store
+*.local
+.env*
+.wrangler

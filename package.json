@@ -1,0 +1,38 @@
+{
+  "name": "calculus-quest",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "An interactive RPG that teaches pre-calculus through Calculus III.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:page": "vite build --mode page",
+    "preview": "vite preview --port 4173",
+    "test": "vitest run",
+    "validate": "vitest run tests/content.test.js",
+    "smoke": "vite-node scripts/smoke.mjs",
+    "playthrough": "vite-node scripts/playthrough.mjs",
+    "offline": "node scripts/offline.mjs",
+    "hosted": "vite-node scripts/hosted.mjs",
+    "format": "prettier --write src tests scripts serverless vite.config.js index.html"
+  },
+  "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^6.0.0",
+    "@fontsource/londrina-solid": "^6.0.0",
+    "firebase": "^13.5.1",
+    "katex": "^0.19.4",
+    "mathjs": "^15.3.0",
+    "mathlive": "^0.111.4",
+    "nerdamer": "^2.1.0",
+    "three": "^0.182.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "vite": "^7.3.8",
+    "vite-node": "^3.2.4",
+    "vitest": "^5.1.2"
+  }
+}
