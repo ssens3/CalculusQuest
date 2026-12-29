@@ -115,6 +115,9 @@
 .hud-xp .soft {
   font-size: 0.82rem;
 }
+.hud-r > * {
+  flex-shrink: 0;
+}
 .hud-r {
   margin-left: auto;
   flex-wrap: nowrap;
@@ -130,6 +133,17 @@
   font-weight: 700;
   color: inherit;
   text-decoration: none;
+}
+button.pill {
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pill.sign-in {
+  background: var(--main);
+  color: var(--on-main);
+  white-space: nowrap;
 }
 .pill.hot {
   background: var(--accent);
@@ -1787,6 +1801,12 @@ math-field::part(virtual-keyboard-toggle) {
   }
 }
 @media (max-width: 560px) {
+  .title-art .cloud {
+    display: none;
+  }
+  .unsaved .t {
+    display: none;
+  }
   .lessons a {
     grid-template-columns: 36px minmax(0, 1fr);
   }
@@ -1851,5 +1871,24 @@ math-field::part(virtual-keyboard-toggle) {
   }
   .hero-t .soft {
     font-size: 0.8rem;
+  }
+}
+@media (max-width: 380px) {
+  .hud {
+    gap: 10px;
+  }
+  .hud-r {
+    gap: 6px;
+  }
+  .hud:has(.sign-in) span.pill {
+    display: none;
+  }
+  .hero-chip,
+  .hero-t {
+    min-width: 0;
+  }
+  .hero-t b {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }

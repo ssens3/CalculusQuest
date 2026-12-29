@@ -10,6 +10,7 @@ export const today = (d = new Date()) =>
 export const blankState = () => ({
   version: VERSION,
   updated: 0,
+  era: 0, // when an account's save was last erased; an older save is never merged back into it
   profile: { name: '', robe: 0, hat: 0, skin: 0, created: today() },
   ledger: {}, // awardKey -> [xp, timestamp]; total XP is always the sum, so nothing can be counted twice
   lessons: {}, // lessonId -> {seen:[sections], done:timestamp, placed:timestamp, best}
@@ -60,6 +61,7 @@ export function migrate(s) {
 export function mergeStates(a, b) {
   a = migrate(a);
   b = migrate(b);
+  if (a.era !== b.era) return structuredClone(a.era > b.era ? a : b);
   const newer = a.updated >= b.updated ? a : b,
     older = newer === a ? b : a,
     out = structuredClone(newer);
@@ -92,8 +94,14 @@ export function mergeStates(a, b) {
     out[k] = [...m.values()];
   }
   out.bookmarks = [...new Set([...newer.bookmarks, ...older.bookmarks])];
+  if (!out.profile.name && older.profile.name) out.profile = structuredClone(older.profile);
+  out.diagnostic ??= older.diagnostic;
+  out.position ??= older.position;
   return out;
 }
+/** First sign-in on a device: what was played here is added, but the account's own character and settings win. */
+export const adopt = (local, account) =>
+  mergeStates({ ...migrate(local), updated: 0, era: migrate(account).era }, account);
 export class LocalAdapter {
   load() {
     try {
@@ -141,6 +149,12 @@ export class Store {
   replace(s) {
     this.state = migrate(s);
     this.update(() => {});
+  }
+  /** Show another save as it is, without marking it as changed. */
+  swap(s) {
+    this.state = migrate(s);
+    this.saveFailed = this.adapter.save(this.state) === false;
+    this.subs.forEach(f => f(this.state));
   }
   subscribe(fn) {
     this.subs.add(fn);

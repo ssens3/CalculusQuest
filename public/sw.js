@@ -39,5 +39,9 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r ?? fetch(e.request)));
+  const saved = () => caches.match(e.request, { ignoreSearch: true });
+  // The account settings come from the network first, so that a change to them counts at once.
+  if (u.pathname.endsWith('/firebase-config.json'))
+    e.respondWith(fetch(e.request).catch(async () => (await saved()) ?? Response.error()));
+  else e.respondWith(saved().then(r => r ?? fetch(e.request)));
 });

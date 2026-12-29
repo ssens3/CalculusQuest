@@ -9,7 +9,7 @@ import { h, icon, meter, toast, put, fill } from './ui/dom.js';
 import { store, S, P, regionNow, go } from './app.js';
 import { person } from './ui/art.js';
 import { today } from './store/store.js';
-import { startSync } from './store/sync.js';
+import { startSync, sync, signIn } from './store/sync.js';
 
 const V = {
   home: () => import('./views/home.js'),
@@ -128,6 +128,16 @@ function drawHud() {
     h('.hud-xp', meter(L.frac, 'Progress to next level'), h('span.soft', `${L.into} / ${L.need} XP`)),
     h(
       '.row.hud-r',
+      sync.backend?.signIn && sync.status === 'signed-out'
+        ? h('button.pill.sign-in', { type: 'button', onclick: signIn }, 'Sign in')
+        : sync.status === 'waiting'
+          ? h(
+              'a.pill.unsaved',
+              { 'href': '#options', 'title': sync.error, 'aria-label': 'Not saved online' },
+              icon('lock'),
+              h('span.t', 'Not saved online'),
+            )
+          : null,
       h('span.pill', { title: 'Days in a row' }, icon('flame'), st),
       P.skillPoints(s) > 0 ? h('a.pill.hot', { href: '#skills' }, icon('star'), `${P.skillPoints(s)}`) : null,
       h(
@@ -312,7 +322,26 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => {
 });
 // Progress from another device arrived. Redraw, unless the player is in the middle of something.
 addEventListener('cq:merged', () => {
-  if (!document.querySelector('[data-q], textarea, dialog[open]')) route(true);
+  applySettings();
+  drawHud();
+  if (
+    !document.querySelector('[data-q], dialog[open]') &&
+    ![...document.querySelectorAll('textarea')].some(t => t.value || t === document.activeElement)
+  )
+    route(true);
+});
+// Somebody signed out, or a different player signed in: nothing of the previous save may stay on screen.
+addEventListener('cq:switched', () => {
+  document.querySelector('dialog[open]')?.close();
+  applySettings();
+  drawHud();
+  go('home');
+});
+let shown = '';
+sync.listeners.add(() => {
+  const now = sync.status + !!sync.backend;
+  if (now !== shown) drawHud();
+  shown = now;
 });
 addEventListener('hashchange', () => route());
 route();

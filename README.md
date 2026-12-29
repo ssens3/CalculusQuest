@@ -43,18 +43,30 @@ To add or change a lesson, read [docs/CONTENT.md](docs/CONTENT.md). No code is n
 - If the checker cannot decide, it says so and lets the learner compare with the worked answer.
 - Every typed answer in the course is recalculated by an independent program in `tests/`, or has a written argument in `tests/keys.js`.
 
-## Optional: sync between devices (Firebase)
+## Accounts and online saves (Firebase)
 
-Progress is saved in the browser. To carry it between devices:
+Without Firebase, progress stays in the browser. With it, players see a **Sign in** button and their progress is kept in Firestore. The free Spark plan is enough, and no billing account is needed.
 
-1. Create a project at [console.firebase.google.com](https://console.firebase.google.com). The Spark plan is free within its limits.
-2. Under **Authentication**, turn on Google sign-in and add your site's domain to the authorised domains.
-3. Create a **Firestore** database and publish the rules in `firebase/firestore.rules`. They let each player reach only their own save.
-4. Copy your web app's configuration into `public/firebase-config.json` and rebuild.
+Use a project of its own for the game. The rules below replace every rule a project already has.
 
-The `apiKey` in that file is not a secret. It only names your project, and the rules above protect the data. Restrict it to your domain in the Google Cloud console all the same.
+1. Open [console.firebase.google.com](https://console.firebase.google.com) and create a project. Google Analytics is not needed.
+2. **Security > Authentication > Sign-in method:** enable **Google** and save.
+3. **Security > Authentication > Settings > Authorized domains:** add the domain of your site, without `https://` and without a path, for example `ssens3.github.io`.
+4. **Databases & Storage > Firestore:** create a database in production mode. Then open its **Rules** tab, replace everything with the content of [`firebase/firestore.rules`](firebase/firestore.rules), and publish.
+5. **Project settings > General > Your apps:** add a web app (`</>`), without Firebase Hosting. Copy the `const firebaseConfig = { ... };` block.
+6. Replace the content of [`public/firebase-config.json`](public/firebase-config.json) with that block, exactly as copied. It does not have to be valid JSON. Commit to `main`, and the site is rebuilt.
 
-Saves from two devices are merged. Neither one overwrites the other.
+If something is missing, the build stops and says which setting it is. If sign-in fails on the site, the message names the step to look at.
+
+**About the `apiKey`:** it is visible to every visitor and is not a secret. It only names the project. What protects the saves are the rules, which let each player open only their own document. GitHub may still send a warning about a Google key. To narrow the key down, restrict it in the Google Cloud console to your site and to `https://<project>.firebaseapp.com/*`, which the sign-in window needs.
+
+**How saving works**
+
+- Guests can play. What they have done moves into their account at the first sign-in.
+- Saves from two devices are merged. Neither one overwrites the other.
+- Without a connection the browser keeps the progress and sends it later.
+- Signing out clears the browser for the next person.
+- Each active player writes at most twice a minute. The free plan allows 20,000 writes a day for all players together. When that is used up, saving pauses and the game goes on.
 
 ## Optional: AI tutor
 
@@ -76,6 +88,7 @@ npm run build && npm run preview &
 npm run playthrough   # plays all 114 lessons in order through the real interface
 npm run smoke         # every screen, link, button, boss, mission and proof
 npm run offline       # sub-path hosting and offline use
+npm run accounts      # several people and devices signed in; needs Google's Auth emulator, see scripts/accounts.mjs
 npm run hosted        # account saving, tutor and downloads, with stand-ins for claude.ai
 ```
 

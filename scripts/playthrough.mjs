@@ -81,7 +81,7 @@ for (const l of cur.all.slice(from, to)) {
 }
 const s = await g.state();
 console.log(
-  `${answered} questions answered through the interface in ${Math.round((Date.now() - t0) / 1000)} s; ${Object.values(s.lessons).filter(l => l.done).length} lessons completed; ${Object.values(s.ledger).reduce((a, x) => a + x[0], 0)} XP; ${Object.keys(s.quests).length} quests; ${Object.keys(s.achievements).length} achievements`,
+  `save of ${Math.round(JSON.stringify(s).length / 1000)} kB; ${answered} questions answered through the interface in ${Math.round((Date.now() - t0) / 1000)} s; ${Object.values(s.lessons).filter(l => l.done).length} lessons completed; ${Object.values(s.ledger).reduce((a, x) => a + x[0], 0)} XP; ${Object.keys(s.quests).length} quests; ${Object.keys(s.achievements).length} achievements`,
 );
 if (g.log.length) console.log('console messages:', [...new Set(g.log)].slice(0, 20));
 console.log(bad.length ? `${bad.length} problems` : 'no problems');

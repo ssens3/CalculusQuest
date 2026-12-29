@@ -2,7 +2,7 @@ import { h, btn, ask, toast, link, put, fill } from '../ui/dom.js';
 import { store, S } from '../app.js';
 import { applySettings } from '../main.js';
 import { PROVIDERS } from '../ai/providers.js';
-import { sync, signIn, signOut } from '../store/sync.js';
+import { sync, signIn, signOut, tryAgain, eraseAll } from '../store/sync.js';
 import { migrate, mergeStates } from '../store/store.js';
 export default function options(el) {
   const s = S().settings,
@@ -26,7 +26,8 @@ export default function options(el) {
       'aria-label': 'Backup text',
       'placeholder': 'Paste a backup here to restore it',
     }),
-    cloud = h('.stack');
+    cloud = h('.stack'),
+    eraseNote = h('p');
   const free = h('input', {
       type: 'checkbox',
       checked: s.freeRoam,
@@ -45,17 +46,35 @@ export default function options(el) {
       h(
         'p',
         !b
-          ? 'Progress is saved in this browser. Cloud sync is not set up on this copy of the game. The README explains how to connect a free Firebase project.'
+          ? 'Progress is saved in this browser. Accounts are not set up on this copy of the game. The README explains how to connect a free Firebase project.'
           : sync.status === 'on'
-            ? `Progress is also kept in ${b.name}${sync.last ? `, last saved ${new Date(sync.last).toLocaleTimeString()}` : ''}.`
-            : `Sign in to keep progress in ${b.name} and use it on other devices.`,
+            ? `Progress is kept in ${b.name}${b.who?.() ? ` (${b.who()})` : ''}${sync.last ? `, last saved ${new Date(sync.last).toLocaleTimeString()}` : ''}.`
+            : sync.status === 'waiting'
+              ? `You are signed in to ${b.name}${b.who?.() ? ` (${b.who()})` : ''}, but the latest progress is not saved there yet.`
+              : `Sign in to keep progress in ${b.name} and use it on other devices. What you have played here comes along.`,
       ),
       sync.error ? h('p.err', sync.error) : '',
+      h(
+        '.row',
+        sync.status === 'waiting' ? btn('Try again', tryAgain, 'small') : null,
+        b?.signIn
+          ? sync.status === 'on' || sync.status === 'waiting'
+            ? btn('Sign out', signOut, 'alt small')
+            : btn('Sign in with Google', signIn, 'small')
+          : null,
+      ),
       b?.signIn
-        ? sync.status === 'on'
-          ? btn('Sign out', signOut, 'alt small')
-          : btn('Sign in with Google', signIn, 'small')
-        : '',
+        ? h(
+            'p.soft.note',
+            'Your account holds this game’s progress and notes. Nobody else who plays can see them. Google sign-in also gives the site your name, email address and picture.',
+          )
+        : null,
+    );
+    fill(
+      eraseNote,
+      sync.status === 'on' || sync.status === 'waiting'
+        ? `Erases your character, XP, notes and mistakes, here and in ${b.name}.`
+        : 'Erases your character, XP, notes and mistakes from this browser.',
     );
   }
   sync.listeners.add(drawCloud);
@@ -89,7 +108,7 @@ export default function options(el) {
         toast('That is not a Calculus Quest backup', 'Check that you copied all of it.', 'cross');
         return;
       }
-      store.replace(mergeStates(S(), migrate(d)));
+      store.replace(mergeStates(S(), { ...migrate(d), era: S().era }));
       toast('Backup restored', 'It was merged with the progress already here.', 'check');
       applySettings();
     },
@@ -183,7 +202,7 @@ export default function options(el) {
     h(
       '.sheet.stack',
       h('h2', 'Start over'),
-      h('p', 'Erases your character, XP, notes and mistakes from this browser.'),
+      eraseNote,
       btn(
         'Erase everything',
         async () => {
@@ -195,9 +214,10 @@ export default function options(el) {
               true,
             )
           ) {
-            store.reset();
+            const sent = eraseAll();
             applySettings();
             location.hash = 'home';
+            await sent;
           }
         },
         'hot small',

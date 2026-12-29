@@ -1,6 +1,6 @@
 # Development log
 
-State on 29 December 2026, version 1.0.0.
+State on 29 December 2026, version 1.1.0. Repository: github.com/ssens3/CalculusQuest, site: ssens3.github.io/CalculusQuest.
 
 ## Done
 
@@ -18,11 +18,21 @@ State on 29 December 2026, version 1.0.0.
 
 **Phase 7, checks.** See below.
 
+## Version 1.1.0, accounts for a public site
+
+- A visible **Sign in** button, and a note in the header when progress is not saved online yet.
+- The Firebase settings can be pasted exactly as the console shows them. A test stops the deployment and names what is missing.
+- Fixed: a second device no longer replaces the character and settings of the account at the first sign-in.
+- Fixed: after signing out, the next person at the same computer no longer inherits the previous progress. Progress that could not be sent waits for its owner.
+- Fixed: erasing also erases the online save, and an older copy on another device does not bring it back.
+- Writes at most twice a minute per player, tries again less and less often after a failure, and explains Firebase errors in plain words.
+
 ## What was checked, and how
 
 | Check | Result |
 |---|---|
-| Unit tests | 49 pass |
+| Unit tests | 58 pass |
+| Accounts | 27 checks with two people, two devices and two tabs: real Firebase library, Google's Auth emulator, and a stand-in for Firestore. A finished course makes a save of about 71 kB |
 | Typed answers in the course | 567 recalculated independently, 27 settled by a written argument |
 | Worked examples | 249 calculation lines recomputed |
 | Generated questions | 17,400 produced. 15,600 numeric or symbolic answers recomputed by a second method |
@@ -37,7 +47,7 @@ State on 29 December 2026, version 1.0.0.
 
 ## Not tested against the real service
 
-- Firebase sign-in and sync. The code follows the documented interfaces, but no project was available.
+- A real Firebase project: Google's own sign-in window, and the rules in `firebase/firestore.rules`. Neither could run in the workspace. The stand-in applies the same access rule, written a second time.
 - The Cloudflare Worker with a real API key.
 - Account saving and the tutor on claude.ai were rehearsed with stand-ins only.
 - Safari, Firefox and screen readers. Everything ran in Chrome.

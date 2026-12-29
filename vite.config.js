@@ -93,8 +93,11 @@ function offline() {
       out = c.build.outDir;
     },
     closeBundle() {
+      // The Firebase library is worth keeping offline only when the site uses it.
+      const accounts = /apiKey/.test(readFileSync('public/firebase-config.json', 'utf8'));
       const all = files(out)
-        .filter(f => !/assets\/firebase|sw\.js$|precache\.json$|\.map$|\.(woff|ttf)$/.test(f))
+        .filter(f => accounts || !/assets\/firebase/.test(f))
+        .filter(f => !/sw\.js$|precache\.json$|\.map$|\.(woff|ttf)$/.test(f))
         .map(f => './' + relative(out, f).replaceAll('\\', '/'));
       writeFileSync(
         join(out, 'precache.json'),

@@ -1,4 +1,5 @@
-import { h, link, btn, icon, plural, put } from '../ui/dom.js';
+import { h, link, btn, icon, plural, put, fill } from '../ui/dom.js';
+import { sync } from '../store/sync.js';
 import { scene, person } from '../ui/art.js';
 import { S, P, cur, regionNow, go } from '../app.js';
 import { WORLDS } from '../ui/pool.js';
@@ -60,11 +61,22 @@ export default function home(el) {
       }),
     ),
   );
-  put(
-    el,
-    h(
-      'p.home-foot',
-      `${cur.all.length} lessons in ${cur.chapters.length} chapters. ${done ? `You have finished ${done}. ` : ''}No account needed. Progress stays in this browser unless you turn on sync.`,
-    ),
-  );
+  const foot = h('p.home-foot'),
+    drawFoot = () =>
+      fill(
+        foot,
+        `${cur.all.length} lessons in ${cur.chapters.length} chapters. ${done ? `You have finished ${done}. ` : ''}${
+          sync.status === 'on'
+            ? `Progress is kept in ${sync.backend.name}.`
+            : sync.status === 'waiting'
+              ? 'The latest progress is saved in this browser and not yet in your account.'
+              : sync.backend
+                ? 'You can play without an account. Sign in to keep your progress on every device.'
+                : 'No account needed. Progress stays in this browser.'
+        }`,
+      );
+  drawFoot();
+  put(el, foot);
+  sync.listeners.add(drawFoot);
+  return () => sync.listeners.delete(drawFoot);
 }

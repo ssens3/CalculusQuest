@@ -1,6 +1,6 @@
 {
   "name": "calculus-quest",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "An interactive RPG that teaches pre-calculus through Calculus III.",
@@ -16,6 +16,7 @@
     "playthrough": "vite-node scripts/playthrough.mjs",
     "offline": "node scripts/offline.mjs",
     "hosted": "vite-node scripts/hosted.mjs",
+    "accounts": "vite-node scripts/accounts.mjs",
     "format": "prettier --write src tests scripts serverless vite.config.js index.html"
   },
   "dependencies": {

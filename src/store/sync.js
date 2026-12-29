@@ -1,10 +1,16 @@
 /**
- * Optional sync. A backend is {name, start(cb): Promise<user|null>, pull(): Promise<object|null>, push(state): Promise, signIn?, signOut?}.
- * Saves from two devices are merged, never overwritten (see mergeStates).
+ * Optional sync. A backend is {name, user(): Promise<id|null>, pull(): Promise<object|null>, push(state): Promise, wait?, signIn?, signOut?, who?, watch?}.
+ * Saves from two devices are merged, never overwritten (see mergeStates). The browser always keeps its own copy as well.
+ *
+ * status: off        no backend on this copy of the game
+ *         signed-out  a backend is there, nobody is signed in
+ *         waiting     signed in, but the account cannot be reached; tried again by itself
+ *         on          saving
  */
 import { store } from '../app.js';
-import { mergeStates } from './store.js';
+import { adopt, blankState, mergeStates } from './store.js';
 import { viewerSave } from './viewer-save.js';
+import { firebaseSave, readConfig } from './firebase-save.js';
 import { toast } from '../ui/dom.js';
 export const sync = {
   status: 'off',
@@ -27,121 +33,194 @@ const viewerDb = async () => {
   if (!id) return null;
   return {
     name: 'your claude.ai account',
-    auto: true,
     ...viewerSave(db, id),
     async user() {
       return id;
     },
   };
 };
-/** Firebase loads only when public/firebase-config.json (or window.CQ_FIREBASE) holds a web config. An empty file means "off". */
+/** Firebase loads only when public/firebase-config.json holds a web config. An empty file means "off". */
 const firebase = async () => {
   if (window.claude) return null;
-  let cfg = window.CQ_FIREBASE;
-  if (!cfg) {
-    try {
-      const r = await fetch('./firebase-config.json', { cache: 'no-store' });
-      if (r.ok && /json/.test(r.headers.get('content-type') ?? '')) cfg = await r.json();
-    } catch {
-      /* not configured */
-    }
+  let text = '';
+  try {
+    const r = await fetch('./firebase-config.json', { cache: 'no-store' });
+    if (r.ok) text = await r.text();
+  } catch {
+    /* not configured, or no connection */
   }
-  if (!cfg?.apiKey) return null;
-  const [{ initializeApp }, A, F] = await Promise.all([
-      import('firebase/app'),
-      import('firebase/auth'),
-      import('firebase/firestore/lite'),
-    ]),
-    app = initializeApp(cfg),
-    auth = A.getAuth(app),
-    db = F.getFirestore(app),
-    ref = () => F.doc(db, 'saves', auth.currentUser.uid);
-  return {
-    name: 'your Google account',
-    signIn: () => A.signInWithPopup(auth, new A.GoogleAuthProvider()),
-    signOut: () => A.signOut(auth),
-    async user() {
-      await auth.authStateReady();
-      return auth.currentUser?.uid ?? null;
+  const cfg = readConfig(text);
+  return cfg.apiKey ? firebaseSave(cfg) : null;
+};
+
+/** Small notes in the browser: whose progress is here, and progress that could not be sent before its owner signed out. */
+const OWNER = 'calculus-quest:owner',
+  unsent = id => `calculus-quest:unsent:${id}`,
+  kept = {
+    get(k) {
+      try {
+        return localStorage.getItem(k);
+      } catch {
+        return null;
+      }
     },
-    async pull() {
-      const s = await F.getDoc(ref());
-      return s.exists() ? JSON.parse(s.data().json) : null;
-    },
-    async push(state) {
-      await F.setDoc(ref(), { json: JSON.stringify(state), updated: F.serverTimestamp() });
+    set(k, v) {
+      try {
+        if (v === null) localStorage.removeItem(k);
+        else localStorage.setItem(k, v);
+      } catch {
+        /* no storage here */
+      }
     },
   };
-};
-let timer = 0,
-  busy = false,
-  dirty = false,
-  stored = 0; // the `updated` stamp of the save that both sides are known to have
+const tell = name => window.dispatchEvent(new Event(name));
+
+let stored = 0, // the `updated` stamp of the save that both sides are known to have
+  timer = 0,
+  retry = 0,
+  failures = 0,
+  running = null,
+  leaving = false;
+
 /** Read, merge, write. Another device may have saved since the last time, so its progress is merged in first. */
 async function exchange() {
-  const remote = await sync.backend.pull();
-  if (remote && remote.updated !== stored) {
-    store.replace(mergeStates(store.state, remote));
-    window.dispatchEvent(new Event('cq:merged'));
+  const id = sync.user,
+    first = kept.get(OWNER) !== id,
+    left = JSON.parse(kept.get(unsent(id)) ?? 'null'),
+    remote = await sync.backend.pull(),
+    theirs = left && remote ? mergeStates(remote, left) : (left ?? remote);
+  if (theirs && (left || first || ![stored, store.state.updated].includes(theirs.updated))) {
+    store.replace(first ? adopt(store.state, theirs) : mergeStates(store.state, theirs));
+    tell('cq:merged');
   }
+  kept.set(OWNER, id);
   const at = store.state.updated;
-  if (remote && remote.updated === at) return void (stored = at);
-  await sync.backend.push(store.state);
+  if (!remote || remote.updated !== at) await sync.backend.push(store.state);
   stored = at;
+  kept.set(unsent(id), null);
 }
-async function flush() {
-  if (busy || sync.status !== 'on' || store.state.updated === stored) return;
-  busy = true;
-  dirty = false;
-  try {
-    await exchange();
-    sync.set({ last: Date.now(), error: null });
-  } catch (e) {
-    sync.set({ error: e.message ?? 'Could not save' });
-  }
-  busy = false;
-  if (dirty) later();
-}
-function later() {
-  dirty = true;
+const changed = () => store.state.updated !== stored;
+/** One exchange at a time. A failure keeps the progress in this browser and tries again, less and less often. */
+function run() {
   clearTimeout(timer);
-  timer = setTimeout(flush, 4000);
+  clearTimeout(retry);
+  timer = retry = 0;
+  return (running ??= exchange()
+    .then(
+      () => {
+        failures = 0;
+        sync.set({ status: 'on', last: Date.now(), error: null });
+      },
+      e => {
+        retry = setTimeout(run, Math.min(15000 * 2 ** failures++, 900000));
+        sync.set({ status: 'waiting', error: e.message || 'Your account cannot be reached.' });
+      },
+    )
+    .finally(() => {
+      running = null;
+      if (sync.status === 'on' && changed()) later();
+    }));
+}
+const flush = async () => {
+  await running;
+  if (sync.status === 'on' && changed()) await run();
+};
+function later() {
+  if (sync.status === 'on' && !running) timer ||= setTimeout(run, sync.backend.wait ?? 4000);
 }
 async function connect() {
   const user = await sync.backend.user();
-  if (!user) {
-    sync.set({ status: 'signed-out', user: null });
-    return;
+  if (!user) return sync.set({ status: 'signed-out', user: null, error: null });
+  const owner = kept.get(OWNER);
+  if (owner && owner !== user) {
+    // Somebody else played here last. Their progress waits for them and never ends up in this account.
+    kept.set(unsent(owner), JSON.stringify(store.state));
+    kept.set(OWNER, null);
+    store.swap(blankState());
+    tell('cq:switched');
   }
-  await exchange();
-  sync.set({ status: 'on', user, last: Date.now(), error: null });
+  sync.set({ user });
+  await run();
+}
+let listening = false;
+function listen() {
+  if (listening) return;
+  listening = true;
+  store.subscribe(later);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flush();
+  });
+  // Signed out, or in as somebody else, in another tab: this tab must not go on writing the old save.
+  sync.backend.watch?.(id => {
+    if (sync.user && id !== sync.user && !leaving) setTimeout(() => location.reload(), 400);
+  });
 }
 export async function startSync(tries = 0) {
   try {
     sync.backend ??= (await viewerDb()) ?? (await firebase());
     if (!sync.backend) return;
+    listen();
     await connect();
-    store.subscribe(() => sync.status === 'on' && later());
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && dirty) flush();
-    });
   } catch (e) {
-    // Progress stays in this browser meanwhile. Nothing is written until a read has succeeded.
-    sync.set({ status: 'off', error: e.message });
+    sync.set({ error: e.message });
     if (tries < 3) setTimeout(() => startSync(tries + 1), 20000 * (tries + 1));
   }
 }
+window.addEventListener('online', () => {
+  if (!sync.backend) startSync();
+  else if (sync.status === 'waiting') run();
+});
+export const tryAgain = () => run();
 export async function signIn() {
   try {
     await sync.backend.signIn();
     await connect();
-    toast('Sync is on', `Progress is now kept in ${sync.backend.name}.`, 'check');
+    if (sync.status === 'on')
+      toast('You are signed in', `Progress is now kept in ${sync.backend.name}.`, 'check');
   } catch (e) {
-    toast('Sign-in did not finish', e.message ?? '', 'lock');
+    toast('Sign-in did not finish', e.message ?? '', 'lock', 9000);
   }
 }
+/** Leaves nothing behind for the next person at this computer. Progress that could not be sent waits for its owner. */
 export async function signOut() {
+  leaving = true;
   await flush();
-  await sync.backend.signOut();
-  sync.set({ status: 'signed-out', user: null });
+  const id = sync.user,
+    safe = sync.status === 'on' && !changed();
+  try {
+    await sync.backend.signOut();
+  } catch (e) {
+    leaving = false;
+    toast('You are still signed in', e.message ?? '', 'lock');
+    return;
+  }
+  clearTimeout(timer);
+  clearTimeout(retry);
+  timer = retry = stored = failures = 0;
+  if (!safe) kept.set(unsent(id), JSON.stringify(store.state));
+  kept.set(OWNER, null);
+  sync.set({ status: 'signed-out', user: null, error: null });
+  store.swap(blankState());
+  tell('cq:switched');
+  leaving = false;
+  toast(
+    'You are signed out',
+    safe
+      ? 'Your progress is in your account.'
+      : 'The latest progress could not be sent. It waits in this browser until you sign in again.',
+    'check',
+    safe ? 4200 : 9000,
+  );
+}
+/** Start over, in the account too when somebody is signed in. */
+export async function eraseAll() {
+  const mine = sync.user && sync.status !== 'signed-out';
+  store.replace({
+    ...blankState(),
+    era: mine ? Math.max(Date.now(), store.state.era + 1) : store.state.era,
+  });
+  if (mine) {
+    await running;
+    await run();
+  }
 }
